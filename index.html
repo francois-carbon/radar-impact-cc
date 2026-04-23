@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Carbon Conseil | Diagnostic Impact Régénératif</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/react@18.2.0/umd/react.production.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/react-dom@18.2.0/umd/react-dom.production.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/prop-types@15.8.1/prop-types.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/recharts@2.12.7/umd/Recharts.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;600;700;800&display=swap');
+        body { font-family: 'Plus Jakarta Sans', sans-serif; }
+        input[type="range"]::-webkit-slider-thumb {
+            width: 28px; height: 28px; border-radius: 50%; background: #2563eb;
+            border: 4px solid white; box-shadow: 0 10px 15px -3px rgba(37, 99, 235, 0.3);
+            cursor: pointer; appearance: none;
+        }
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: #f1f5f9; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        @media print { .no-print { display: none !important; } }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { Radar, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, ResponsiveContainer, Legend, Tooltip } = window.Recharts;
+        const { useState, useMemo } = React;
+
+        // UI Components
+        const IconDashboard = () => <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>;
+        const IconCheck = () => <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>;
+        const IconList = () => <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>;
+        const IconArrowRight = () => <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>;
+        const IconLight = () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg>;
+        const IconTarget = () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>;
+        const IconPrinter = () => <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect width="12" height="8" x="6" y="14"/></svg>;
+
+        const AXES_DATA = [
+            { 
+                id: 'vivant', name: 'Vivant', icon: '🌿', color: '#10b981', 
+                enjeu: "Il s'agit de votre relation avec la nature. On passe de 'je ne pollue pas' à 'je répare les écosystèmes'.",
+                qReal: "Aujourd’hui, quel est l'impact de vos activités sur la biodiversité locale ?",
+                qIdeal: "Quelle est votre ambition de régénération pour les 5 prochaines années ?",
+                levels: [
+                    { title: "Dégradation", sub: "Aucune mesure, activité nuisible par défaut.", action: "Réaliser un premier bilan d'impact environnemental." },
+                    { title: "Conformité", sub: "On respecte les lois (ex: gestion déchets basique).", action: "Identifier les zones naturelles proches de vos sites." },
+                    { title: "Éco-gestes", sub: "Petits pas : gourdes, tri, économie d'énergie.", action: "Mettre en place une politique zéro plastique usage unique." },
+                    { title: "Préservation", sub: "Protection active de zones de biodiversité.", action: "Financer ou protéger une réserve naturelle locale." },
+                    { title: "Restauration", sub: "On répare des sols ou des habitats abîmés.", action: "Lancer un projet de désartificialisation des sols." },
+                    { title: "Symbiose", sub: "La vie sauvage s'épanouit grâce à l'entreprise.", action: "Devenir un refuge LPO ou équivalent avec suivi scientifique." }
+                ]
+            },
+            { 
+                id: 'territoire', name: 'Territoire', icon: '🌍', color: '#3b82f6', 
+                enjeu: "L'ancrage local. Une entreprise résiliente est une entreprise qui fait corps avec ses voisins.",
+                qReal: "Dans quelle mesure votre entreprise soutient-elle l'économie locale ?",
+                qIdeal: "À quel point voulez-vous devenir un pilier de votre bassin de vie ?",
+                levels: [
+                    { title: "Extractif", sub: "On utilise les ressources locales sans retour.", action: "Cartographier vos dépenses pour voir ce qui sort du territoire." },
+                    { title: "Neutre", sub: "Présence administrative sans liens forts.", action: "Adhérer à un club d'entreprises locales." },
+                    { title: "Ancrage", sub: "Emplois et fournisseurs majoritairement locaux.", action: "Passer à 50% de fournisseurs dans un rayon de 100km." },
+                    { title: "Co-développement", sub: "Mécénat ou soutien à des projets citoyens.", action: "Offrir du mécénat de compétences à une asso locale." },
+                    { title: "Symbiose", sub: "Échanges de flux (énergie, déchets) avec les voisins.", action: "Mettre en place une démarche d'Écologie Industrielle." },
+                    { title: "Régénération", sub: "L'entreprise revitalise une zone en déclin.", action: "Co-créer une filière locale inexistante (ex: chanvre)." }
+                ]
+            },
+            { 
+                id: 'ressources', name: 'Ressources', icon: '🔄', color: '#f59e0b', 
+                enjeu: "Économie circulaire. Moins extraire, mieux utiliser, ne rien jeter.",
+                qReal: "Quelle est votre maturité en gestion des matières et ressources ?",
+                qIdeal: "Quel niveau de sobriété visez-vous à terme ?",
+                levels: [
+                    { title: "Linéaire", sub: "Extraire, fabriquer, jeter (Waste).", action: "Peser vos déchets pendant un mois pour prendre conscience." },
+                    { title: "Optimisation", sub: "On réduit les chutes et les pertes.", action: "Réaliser une Analyse de Cycle de Vie (ACV) simplifiée." },
+                    { title: "Circulaire", sub: "Recyclage partiel des produits en fin de vie.", action: "Intégrer 30% de matières recyclées dans vos produits." },
+                    { title: "Sobriété", sub: "Réduction drastique des flux (Low-tech).", action: "Concevoir des produits réparables et démontables." },
+                    { title: "Boucles fermées", sub: "Déchets = Ressources pour un autre acteur.", action: "Vendre l'usage (location) plutôt que la propriété." },
+                    { title: "Ressource positive", sub: "On produit plus de ressources qu'on n'en consomme.", action: "Produire plus d'énergie renouvelable que nécessaire." }
+                ]
+            },
+            { 
+                id: 'valeur', name: 'Valeur', icon: '💰', color: '#ef4444', 
+                enjeu: "Modèle économique. Le profit comme moyen, l'impact comme fin.",
+                qReal: "Aujourd'hui, comment la valeur financière est-elle gérée ?",
+                qIdeal: "Vers quel partage de la valeur souhaitez-vous tendre ?",
+                levels: [
+                    { title: "Maximisation", sub: "Dividendes et profit court terme prioritaires.", action: "Étudier les statuts de Société à Mission." },
+                    { title: "Viabilité", sub: "On cherche juste l'équilibre financier.", action: "Intégrer des indicateurs extra-financiers au bilan." },
+                    { title: "Partage", sub: "Redistribution (primes impact, intéressement).", action: "Mettre en place une prime liée aux objectifs RSE." },
+                    { title: "Hybridation", sub: "Recherche d'utilité sociale majeure.", action: "Allouer 5% du CA à des causes environnementales." },
+                    { title: "Contributif", sub: "Le profit découle de l'utilité écologique.", action: "Sortir des business models basés sur le volume." },
+                    { title: "Post-croissance", sub: "Indépendance vis-à-vis de la croissance infinie.", action: "Expérimenter la comptabilité en triple capital." }
+                ]
+            },
+            { 
+                id: 'gouvernance', name: 'Gouvernance', icon: '⚖️', color: '#8b5cf6', 
+                enjeu: "Partage du pouvoir. Passer du patron tout-puissant à l'intelligence collective.",
+                qReal: "Comment sont prises les décisions stratégiques ?",
+                qIdeal: "Quel niveau d'autonomie pour vos équipes demain ?",
+                levels: [
+                    { title: "Top-down", sub: "Le dirigeant décide de tout seul.", action: "Organiser une boîte à idées pour les salariés." },
+                    { title: "Consultative", sub: "On demande l'avis avant de trancher.", action: "Partager les chiffres financiers avec l'équipe." },
+                    { title: "Participative", sub: "Co-construction sur certains projets.", action: "Élire des représentants pour les décisions de bureau." },
+                    { title: "Partagée", sub: "Délégation réelle de budgets et décisions.", action: "Formation des cadres à la facilitation de réunions." },
+                    { title: "Auto-organisation", sub: "Absence de hiérarchie pyramidale (Holacratie).", action: "Passer à la prise de décision par consentement." },
+                    { title: "Écosystémique", sub: "Clients/Partenaires votent au conseil.", action: "Ouvrir le conseil d'administration aux parties prenantes." }
+                ]
+            },
+            { 
+                id: 'culture', name: 'Culture', icon: '🎭', color: '#ec4899', 
+                enjeu: "Raison d'être. Ce qui nous fait lever le matin au-delà du salaire.",
+                qReal: "Comment vos valeurs sont-elles perçues en interne ?",
+                qIdeal: "Quel rayonnement culturel souhaitez-vous avoir ?",
+                levels: [
+                    { title: "Inexistante", sub: "On fait juste son travail (Job).", action: "Définir les 3 valeurs fondamentales de l'équipe." },
+                    { title: "Affichée", sub: "Valeurs écrites mais peu vécues.", action: "Animer un atelier de définition de la raison d'être." },
+                    { title: "Incarnée", sub: "Le sens est visible dans les actes quotidiens.", action: "Former 100% du personnel aux enjeux climatiques." },
+                    { title: "Engagée", sub: "On refuse des contrats contraires aux valeurs.", action: "Intégrer le sens dans les fiches de poste." },
+                    { title: "Évolutive", sub: "La culture s'adapte aux limites planétaires.", action: "Devenir une entreprise apprenante (échanges pairs)." },
+                    { title: "Régénératrice", sub: "On change la culture de tout notre secteur.", action: "Écrire un manifeste open-source pour ses concurrents." }
+                ]
+            },
+            { 
+                id: 'robustesse', name: 'Robustesse', icon: '🛡️', color: '#6366f1', 
+                enjeu: "Résilience. Être capable de tenir face aux tempêtes à venir.",
+                qReal: "Quelle est votre vulnérabilité face aux crises ?",
+                qIdeal: "Quel niveau de sécurité visez-vous ?",
+                levels: [
+                    { title: "Fragile", sub: "Dépendant d'un seul client ou ressource.", action: "Identifier vos 3 plus gros risques de rupture." },
+                    { title: "Robuste", sub: "Solide mais rigide (difficile de changer).", action: "Diversifier votre base de fournisseurs." },
+                    { title: "Agile", sub: "Capacité de pivot rapide (ex: Covid).", action: "Réaliser un exercice de prospective à 10 ans." },
+                    { title: "Antifragile", sub: "On se renforce grâce aux imprévus.", action: "Créer un fonds de réserve pour l'adaptation." },
+                    { title: "Pérenne", sub: "Vision à 50 ans intégrée dans les choix.", action: "Mettre en place une veille stratégique climatique." },
+                    { title: "Auto-régénérée", sub: "Le modèle se renouvelle tout seul.", action: "Développer des produits multi-usages et résilients." }
+                ]
+            },
+            { 
+                id: 'partenaires', name: 'Partenaires', icon: '🤝', color: '#14b8a6', 
+                enjeu: "Écosystème. Passer de la compétition à la coopération.",
+                qReal: "Comment décririez-vous vos relations fournisseurs/clients ?",
+                qIdeal: "À quel point voulez-vous être interdépendant ?",
+                levels: [
+                    { title: "Transaction", sub: "Rapport de force basé sur le prix.", action: "Rencontrer vos 5 plus gros fournisseurs en direct." },
+                    { title: "Relationnel", sub: "On se respecte et on se connaît bien.", action: "Établir une charte d'achats responsables." },
+                    { title: "Coopération", sub: "Projets communs ponctuels.", action: "Mutualiser un transport ou un achat avec un voisin." },
+                    { title: "Alliances", sub: "Co-construction de solutions durables.", action: "Lancer un groupe de travail avec ses clients." },
+                    { title: "Communs", sub: "On partage des outils avec des concurrents.", action: "Partager des brevets ou outils en open-source." },
+                    { title: "Symbiose", sub: "Le succès de l'un nourrit l'autre.", action: "Créer une coopérative avec ses partenaires." }
+                ]
+            },
+            { 
+                id: 'humain', name: 'Humain', icon: '💛', color: '#f97316', 
+                enjeu: "Épanouissement. Un humain heureux et respecté travaille mieux.",
+                qReal: "Quel est le climat social actuel ?",
+                qIdeal: "Quelle place pour l'humain dans 5 ans ?",
+                levels: [
+                    { title: "Fatigue", sub: "Stress, burn-out ou désengagement.", action: "Réaliser une enquête de satisfaction anonyme." },
+                    { title: "Sécurité", sub: "Cadre légal et confort basique respectés.", action: "Améliorer l'ergonomie des postes de travail." },
+                    { title: "Bien-être", sub: "On prend soin de l'ambiance et du lien.", action: "Mettre en place le télétravail ou des horaires souples." },
+                    { title: "Engagement", sub: "Fierté d'appartenance au projet.", action: "Accorder du temps de bénévolat sur le temps de travail." },
+                    { title: "Épanouissement", sub: "Chacun développe ses talents propres.", action: "Personnaliser les parcours de formation." },
+                    { title: "Inspiration", sub: "Le travail guérit et donne de la force.", action: "Instaurer des cercles de parole et de feedback." }
+                ]
+            }
+        ];
+
+        const App = () => {
+            const [scores, setScores] = useState(() => AXES_DATA.map(axe => ({ ...axe, real: 0, ideal: 3 })));
+            const [view, setView] = useState('dashboard');
+            const [currentStep, setCurrentStep] = useState(0);
+
+            const chartData = useMemo(() => scores.map(s => ({ subject: s.name, Idéal: s.ideal, Réalité: s.real, fullMark: 5 })), [scores]);
+
+            const updateScore = (id, type, val) => {
+                setScores(prev => prev.map(s => s.id === id ? { ...s, [type]: parseInt(val) } : s));
+            };
+
+            const stats = useMemo(() => {
+                const totalIdeal = scores.reduce((acc, curr) => acc + curr.ideal, 0);
+                const totalReal = scores.reduce((acc, curr) => acc + curr.real, 0);
+                return { progress: Math.round((totalReal / totalIdeal) * 100) || 0, totalReal };
+            }, [scores]);
+
+            const currentAxe = scores[currentStep];
+
+            // Filter actions for relevant axes only (gap > 0)
+            const actionPlan = useMemo(() => {
+                return scores.map(s => {
+                    const currentLevel = s.levels[s.real];
+                    return { ...s, nextStep: currentLevel.action, gap: s.ideal - s.real };
+                });
+            }, [scores]);
+
+            return (
+                <div className="min-h-screen text-slate-800">
+                    <nav className="bg-white border-b sticky top-0 z-50 px-6 h-16 flex items-center justify-between no-print shadow-sm">
+                        <div className="flex items-center gap-3">
+                            <div className="w-9 h-9 bg-blue-600 rounded-xl flex items-center justify-center text-white font-black text-sm">CC</div>
+                            <div className="flex flex-col">
+                                <span className="font-extrabold text-slate-900 leading-tight uppercase tracking-tighter">Carbon Conseil</span>
+                                <span className="text-[10px] font-bold text-blue-600 uppercase tracking-widest">Diagnostic Impact</span>
+                            </div>
+                        </div>
+                        <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl">
+                            <button onClick={() => setView('dashboard')} className={`px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-2 ${view === 'dashboard' ? 'bg-white shadow text-blue-600' : 'text-slate-500 hover:text-slate-700'}`}><IconDashboard/> Synthèse</button>
+                            <button onClick={() => setView('wizard')} className={`px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-2 ${view === 'wizard' ? 'bg-white shadow text-blue-600' : 'text-slate-500 hover:text-slate-700'}`}><IconCheck/> Diagnostic</button>
+                            <button onClick={() => setView('actions')} className={`px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-2 ${view === 'actions' ? 'bg-white shadow text-blue-600' : 'text-slate-500 hover:text-slate-700'}`}><IconList/> Plan d'Action</button>
+                        </div>
+                        <button onClick={() => window.print()} className="p-2 text-slate-400 hover:text-slate-600 transition-colors"><IconPrinter/></button>
+                    </nav>
+
+                    <main className="max-w-7xl mx-auto p-4 md:p-8">
+                        {view === 'dashboard' && (
+                            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 animate-fadeIn">
+                                <div className="lg:col-span-8 bg-white rounded-[32px] shadow-sm border border-slate-200 p-8">
+                                    <div className="flex justify-between items-center mb-10">
+                                        <div>
+                                            <h2 className="text-3xl font-black text-slate-900 tracking-tight">Votre Radar Impact</h2>
+                                            <p className="text-slate-500 text-sm mt-1 font-medium italic">Un aperçu de vos forces et de vos trajectoires de progrès.</p>
+                                        </div>
+                                        <div className="text-right flex items-center gap-6">
+                                            <div>
+                                                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em] mb-1">Alignement</p>
+                                                <p className="text-4xl font-black text-blue-600">{stats.progress}%</p>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div className="h-[500px]">
+                                        <ResponsiveContainer width="100%" height="100%">
+                                            <RadarChart data={chartData}>
+                                                <PolarGrid stroke="#e2e8f0" />
+                                                <PolarAngleAxis dataKey="subject" tick={{fontSize: 12, fontWeight: 700, fill: '#64748b'}} />
+                                                <PolarRadiusAxis angle={30} domain={[0, 5]} tick={{fill: '#94a3b8', fontSize: 10}} />
+                                                <Radar name="Réalité Actuelle" dataKey="Réalité" stroke="#10b981" fill="#10b981" fillOpacity={0.6} strokeWidth={3} />
+                                                <Radar name="Ambition Cible" dataKey="Idéal" stroke="#2563eb" fill="#2563eb" fillOpacity={0.05} strokeWidth={2} strokeDasharray="4 4" />
+                                                <Tooltip contentStyle={{borderRadius: '16px', border: 'none', boxShadow: '0 20px 25px -5px rgba(0,0,0,0.1)'}} />
+                                                <Legend wrapperStyle={{paddingTop: '20px'}} />
+                                            </RadarChart>
+                                        </ResponsiveContainer>
+                                    </div>
+                                </div>
+                                <div className="lg:col-span-4 space-y-6">
+                                    <div className="bg-slate-900 text-white rounded-[32px] p-8 shadow-xl shadow-slate-200 overflow-hidden relative">
+                                        <div className="relative z-10">
+                                            <h3 className="text-2xl font-black mb-3 leading-tight">Engager la transformation</h3>
+                                            <p className="text-slate-400 text-sm mb-8 leading-relaxed font-medium">Parcourez les 9 axes pour identifier les actions concrètes à mener dès demain.</p>
+                                            <button onClick={() => setView('wizard')} className="w-full bg-blue-600 text-white py-4 rounded-2xl font-bold flex items-center justify-center gap-3 hover:bg-blue-500 transition-all shadow-lg shadow-blue-900/20 group">
+                                                Démarrer le guide <IconArrowRight className="group-hover:translate-x-1 transition-transform"/>
+                                            </button>
+                                        </div>
+                                        <div className="absolute -bottom-10 -right-10 w-40 h-40 bg-blue-600/10 rounded-full blur-3xl"></div>
+                                    </div>
+                                    <div className="bg-white rounded-[32px] border border-slate-200 p-8 space-y-5 shadow-sm">
+                                        <p className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em]">Priorités identifiées</p>
+                                        {actionPlan.sort((a,b) => b.gap - a.gap).slice(0, 4).map(s => (
+                                            <div key={s.id} className="flex items-center gap-4 group cursor-pointer" onClick={() => {setView('wizard'); setCurrentStep(AXES_DATA.findIndex(x => x.id === s.id))}}>
+                                                <div className="w-10 h-10 bg-slate-50 rounded-xl flex items-center justify-center text-xl group-hover:scale-110 transition-transform">{s.icon}</div>
+                                                <div className="flex-grow">
+                                                    <div className="flex justify-between items-center mb-1">
+                                                        <span className="text-sm font-bold text-slate-700">{s.name}</span>
+                                                        <span className="text-[10px] font-black text-blue-600 uppercase">Écart: {s.gap}</span>
+                                                    </div>
+                                                    <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                                                        <div className="h-full bg-emerald-500 transition-all duration-1000" style={{width: `${(s.real/5)*100}%`}}></div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+
+                        {view === 'wizard' && (
+                            <div className="max-w-4xl mx-auto animate-fadeIn pb-20">
+                                <div className="bg-white rounded-[40px] shadow-2xl border border-slate-100 overflow-hidden">
+                                    {/* Header du Wizard */}
+                                    <div className="bg-slate-900 p-12 text-white relative">
+                                        <div className="absolute top-0 right-0 p-12 text-9xl opacity-10 font-black pointer-events-none">{currentAxe.icon}</div>
+                                        <div className="relative z-10">
+                                            <div className="flex items-center gap-3 mb-6">
+                                                <span className="px-4 py-1.5 bg-blue-600/20 text-blue-400 rounded-full text-[10px] font-black uppercase tracking-widest border border-blue-400/20">Axe {currentStep + 1} / {scores.length}</span>
+                                            </div>
+                                            <h2 className="text-5xl font-black tracking-tighter mb-4">{currentAxe.name}</h2>
+                                            <p className="text-slate-400 text-lg leading-relaxed max-w-2xl font-medium italic">"{currentAxe.enjeu}"</p>
+                                        </div>
+                                    </div>
+
+                                    <div className="p-12 space-y-20">
+                                        {/* SECTION REALITE */}
+                                        <section className="space-y-10">
+                                            <div className="flex items-start gap-6">
+                                                <div className="w-14 h-14 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0 shadow-sm border border-emerald-100">
+                                                    <IconDashboard />
+                                                </div>
+                                                <div className="space-y-2">
+                                                    <h3 className="text-3xl font-black text-slate-800 tracking-tight">Où en êtes-vous ?</h3>
+                                                    <p className="text-slate-500 text-lg leading-relaxed font-medium">{currentAxe.qReal}</p>
+                                                </div>
+                                            </div>
+
+                                            <div className="grid grid-cols-1 gap-4">
+                                                {currentAxe.levels.map((l, i) => (
+                                                    <button 
+                                                        key={i} 
+                                                        onClick={() => updateScore(currentAxe.id, 'real', i)} 
+                                                        className={`p-6 rounded-3xl border-2 transition-all group flex items-start gap-6 text-left relative overflow-hidden ${currentAxe.real === i ? 'border-emerald-500 bg-emerald-50/50 shadow-lg ring-4 ring-emerald-500/10' : 'border-slate-50 hover:border-slate-200 hover:bg-slate-50'}`}
+                                                    >
+                                                        <span className={`w-10 h-10 rounded-full flex items-center justify-center text-base font-black shrink-0 transition-colors ${currentAxe.real === i ? 'bg-emerald-500 text-white' : 'bg-slate-100 text-slate-400 group-hover:bg-slate-200'}`}>{i}</span>
+                                                        <div className="relative z-10">
+                                                            <p className={`font-black uppercase text-sm tracking-wide mb-1 ${currentAxe.real === i ? 'text-emerald-700' : 'text-slate-700'}`}>{l.title}</p>
+                                                            <p className={`text-base leading-relaxed ${currentAxe.real === i ? 'text-emerald-900 font-bold' : 'text-slate-500 font-medium'}`}>{l.sub}</p>
+                                                        </div>
+                                                        {currentAxe.real === i && <div className="absolute right-0 top-0 bottom-0 w-1 bg-emerald-500"></div>}
+                                                    </button>
+                                                ))}
+                                            </div>
+                                        </section>
+
+                                        {/* SECTION IDEAL */}
+                                        <section className="space-y-10 pt-10 border-t border-slate-100">
+                                            <div className="flex items-start gap-6">
+                                                <div className="w-14 h-14 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 shadow-sm border border-blue-100">
+                                                    <IconTarget />
+                                                </div>
+                                                <div className="space-y-2">
+                                                    <h3 className="text-3xl font-black text-slate-800 tracking-tight">Quelle est votre ambition ?</h3>
+                                                    <p className="text-slate-500 text-lg leading-relaxed font-medium">{currentAxe.qIdeal}</p>
+                                                </div>
+                                            </div>
+
+                                            <div className="bg-slate-50 p-12 rounded-[40px] border border-slate-100 space-y-8">
+                                                <div className="flex items-center gap-10">
+                                                    <input 
+                                                        type="range" min="0" max="5" step="1"
+                                                        value={currentAxe.ideal} 
+                                                        onChange={(e) => updateScore(currentAxe.id, 'ideal', e.target.value)} 
+                                                        className="flex-grow h-4 bg-slate-200 rounded-full appearance-none cursor-pointer accent-blue-600" 
+                                                    />
+                                                    <div className="w-20 h-20 bg-blue-600 text-white rounded-3xl flex items-center justify-center text-4xl font-black shadow-2xl shadow-blue-200 shrink-0">
+                                                        {currentAxe.ideal}
+                                                    </div>
+                                                </div>
+                                                <div className="flex justify-between text-xs font-black text-slate-400 uppercase tracking-widest px-2">
+                                                    <span className="flex flex-col"><span>Niveau 0</span><span className="font-medium lowercase">Statu quo</span></span>
+                                                    <span className="flex flex-col text-right"><span>Niveau 5</span><span className="font-medium lowercase text-blue-600">Régénératif</span></span>
+                                                </div>
+                                            </div>
+                                        </section>
+                                    </div>
+
+                                    {/* Navigation Wizard Footer */}
+                                    <div className="p-10 bg-slate-50 flex justify-between items-center border-t border-slate-100">
+                                        <button 
+                                            disabled={currentStep === 0} 
+                                            onClick={() => setCurrentStep(prev => prev - 1)} 
+                                            className="px-8 py-5 rounded-3xl font-bold border-2 border-slate-200 text-slate-600 hover:bg-white hover:border-slate-300 transition-all disabled:opacity-20"
+                                        >
+                                            Précédent
+                                        </button>
+                                        {currentStep < scores.length - 1 ? 
+                                            <button onClick={() => setCurrentStep(prev => prev + 1)} className="bg-slate-900 text-white px-14 py-5 rounded-3xl font-black hover:bg-slate-800 transition-all flex items-center gap-3 shadow-2xl shadow-slate-200 group">Suivant <IconArrowRight className="group-hover:translate-x-1 transition-transform"/></button> :
+                                            <button onClick={() => setView('dashboard')} className="bg-blue-600 text-white px-14 py-5 rounded-3xl font-black hover:bg-blue-500 transition-all shadow-2xl shadow-blue-100">Terminer & Analyser</button>
+                                        }
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+
+                        {view === 'actions' && (
+                            <div className="animate-fadeIn pb-20">
+                                <div className="mb-12 text-center md:text-left">
+                                    <h2 className="text-5xl font-black text-slate-900 tracking-tighter">Votre Plan d'Action</h2>
+                                    <p className="text-slate-500 text-xl mt-3 font-medium">Les prochaines étapes pour passer au niveau supérieur, axe par axe.</p>
+                                </div>
+                                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+                                    {actionPlan.map(axis => (
+                                        <div key={axis.id} className="bg-white rounded-[40px] border border-slate-200 p-10 hover:shadow-2xl transition-all duration-500 group flex flex-col relative overflow-hidden">
+                                            <div className="flex justify-between items-start mb-8">
+                                                <div className="w-16 h-16 bg-slate-50 rounded-2xl flex items-center justify-center text-4xl group-hover:scale-110 transition-transform shadow-inner">{axis.icon}</div>
+                                                <div className="flex flex-col items-end">
+                                                    <span className={`text-[10px] font-black px-4 py-1.5 rounded-full uppercase border ${axis.gap > 0 ? 'bg-blue-50 border-blue-100 text-blue-600' : 'bg-emerald-50 border-emerald-100 text-emerald-600'}`}>
+                                                        {axis.gap > 0 ? `Objectif : +${axis.gap}` : 'Cible atteinte'}
+                                                    </span>
+                                                </div>
+                                            </div>
+                                            <h3 className="font-black uppercase tracking-tight text-slate-900 text-2xl mb-2">{axis.name}</h3>
+                                            <p className="text-slate-400 text-sm font-bold mb-8 italic">État actuel : {axis.levels[axis.real].title}</p>
+                                            
+                                            <div className="space-y-6 flex-grow">
+                                                <div className="bg-blue-50 rounded-3xl p-6 border border-blue-100 relative overflow-hidden">
+                                                    <div className="flex items-center gap-3 text-blue-600 font-black text-xs uppercase tracking-widest mb-3">
+                                                        <IconLight /> Votre priorité immédiate
+                                                    </div>
+                                                    <p className="text-blue-900 font-bold leading-relaxed">{axis.nextStep}</p>
+                                                    <div className="absolute top-0 right-0 p-4 opacity-5 text-blue-900"><IconCheck /></div>
+                                                </div>
+                                            </div>
+
+                                            <div className="mt-8 pt-6 border-t border-slate-100">
+                                                <button className="text-[10px] font-black text-slate-400 hover:text-blue-600 transition-colors uppercase tracking-[0.2em] flex items-center gap-2">Marquer comme planifié <IconArrowRight/></button>
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+                    </main>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
